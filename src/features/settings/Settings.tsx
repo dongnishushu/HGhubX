@@ -630,7 +630,7 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
             </div>
           </div>
 
-          <p className="text-[13px] text-on/70 leading-relaxed mt-4">{tr("基于 Rust + Tauri 2 构建的跨平台客户端，支持 Windows、macOS、Linux、Android 与 iOS。")}</p>
+          <p className="text-[13px] text-on/70 leading-relaxed mt-4">{tr("自用")}</p>
 
           <Surface className="mt-4 rounded-(--r-sm) bg-s3/60 p-3 text-[12px] text-mut leading-relaxed">{tr("仅限符合使用条款的成年人使用；禁止在中国大陆地区下载和传播本软件及相关资源。 第三方内容的权利属于各自权利人，访问内容不代表获得下载或传播授权。")}</Surface>
 

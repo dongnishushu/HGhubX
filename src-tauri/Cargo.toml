@@ -1,7 +1,7 @@
 [package]
 name = "hghubx"
 version = "3.2.1"
-description = "HGhubX client"
+description = "自用"
 authors = ["HGhubX"]
 license = "PolyForm-Noncommercial-1.0.0"
 edition = "2021"

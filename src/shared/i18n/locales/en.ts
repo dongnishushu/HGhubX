@@ -206,7 +206,7 @@ const en: Record<string, string> = {
   "当前视频源不支持作者目录": "Current source does not support the author directory",
   "当前视频源不支持该功能": "Current source does not support this feature",
   "当前视频源仅支持本地收藏与观看记录": "Current source supports local favorites and watch history only",
-  "基于 Rust + Tauri 2 构建的跨平台客户端，支持 Windows、macOS、Linux、Android 与 iOS。": "Cross-platform client built with Rust + Tauri 2 for Windows, macOS, Linux, Android, and iOS.",
+  "自用": "自用",
   "填写你信任的 HTTPS 站点。登录请求会发送到该站点；切换到其他站点后需重新登录。": "Enter a trusted HTTPS origin. Sign-in requests will be sent there; switching to an untrusted site requires signing in again.",
   "处理中…": "Processing…",
   "复制失败": "Copy failed",
