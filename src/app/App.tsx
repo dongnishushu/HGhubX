@@ -13,6 +13,11 @@ import { initMobileHaptics, triggerHaptic } from "../shared/lib/haptics";
 import Home from "../features/feed/Home";
 import LoginModal from "../features/account/LoginModal";
 import { Empty, ToastHost } from "../shared/ui/ui";
+import { DuoRail, type DuoRailItem } from "../shared/ui/duo/DuoRail";
+import { ArrangementView } from "../shared/ui/duo/ArrangementView";
+import { paneSizeClasses, resolveStackArrangement } from "./shell/stackArrangement";
+import { useDuoLayout } from "../shared/ui/duo/useDuoLayout";
+import { DUO_METRICS } from "../shared/ui/duo/layout";
 import { DesktopRail, DesktopTitleBar } from "./shell/DesktopChrome";
 import ResizeHandles from "./shell/ResizeHandles";
 import { tracePlayback } from "../shared/diagnostics/playbackDiagnostics";
@@ -589,8 +594,16 @@ function AppBody() {
   const { platform, tab, setTab, stack, pop, loginOpen, setLoginOpen, fs, setFs, clean, locked, activeSource } = useStore();
   const availableTabs = useAvailableTabs();
   const mainRef = useRef<HTMLDivElement>(null);
-  const [wide, setWide] = useState(false);
-  const [shortLandscape, setShortLandscape] = useState(false);
+  /* Duo：可用空间同时决定控件轴、内容让位与页面栅格（HIG「Vertical controls」）。 */
+  const duoLayout = useDuoLayout(mainRef);
+  const railMode = duoLayout.axis === "vertical";
+  const shortLandscape = duoLayout.aspect > 1 && duoLayout.height > 0 && duoLayout.height <= 500;
+  const railItems: readonly DuoRailItem[] = [
+    { key: "home", label: tr("首页"), Icon: IHome, Active: IHomeF },
+    { key: "search", label: tr("搜索"), Icon: ISearch, Active: ISearch },
+    { key: "category", label: tr("分类"), Icon: IGrid, Active: IGridF },
+    { key: "profile", label: tr("我的"), Icon: IUser, Active: IUserF },
+  ].filter(item => availableTabs.includes(item.key as Tab));
   const tabSwipePanesRef = useRef<Partial<Record<Tab, HTMLDivElement | null>>>({});
   const tabSwipePosRef = useRef(0);
   const [tabSwipeVisual, setTabSwipeVisual] = useState<TabSwipeVisual>(IDLE_TAB_SWIPE);
@@ -702,19 +715,6 @@ function AppBody() {
     }
   }, [stack.length, fs, clean, locked]);
 
-  useLayoutEffect(() => {
-    const el = mainRef.current;
-    if (!el) return;
-    const sync = () => {
-      setWide(el.clientWidth > 640);
-      setShortLandscape(el.clientWidth > el.clientHeight && el.clientHeight <= 500);
-    };
-    const ro = new ResizeObserver(sync);
-    ro.observe(el);
-    sync();
-    return () => ro.disconnect();
-  }, []);
-
   /* 全局键盘 */
   useEffect(() => {
     const fn = (e: KeyboardEvent) => {
@@ -737,34 +737,77 @@ function AppBody() {
   }, [stack.length, pop, setTab, loginOpen, setLoginOpen, fs, setFs, availableTabs]);
 
   const pageActive = stack.length === 0 && !loginOpen;
-  const bottomInset = fs || clean || locked ? 0 : (shortLandscape ? 56 : 78);
+  /* Duo 外屏/内屏横屏：控件在侧边，底部不再留出底栏空间。 */
+  const bottomInset = fs || clean || locked || railMode ? 0 : (shortLandscape ? 56 : 78);
   /* 栈页（从搜索/分类/我的进入的播放页、图文页）没有底栏，
      底部只让出安全区。之前多留了 20px，视频底边会露出一条
      「底栏」似的窄缝（底部的压暗渐变到不了屏幕最底）。 */
   const stackInset = 0;
   const showDemoBanner = isDemoOfflineSource(activeSource) && !fs && !clean && !locked;
 
+  /* 编排视图（HIG Arrangement views）：移动壳与桌面壳共用同一份堆栈编排决策。 */
+  const { plan: arrangementPlan, splitActive } = resolveStackArrangement(duoLayout, stack);
+  /* 页面拿到的 wide 按各自栏宽算，不按窗口宽度。 */
+  const panes = paneSizeClasses(duoLayout, arrangementPlan, "compact");
+  /* 分栏且栈里至少两级时，把上一级列表放进主栏（Mail 式列表 + 详情）。 */
+  const primaryPage = splitActive && stack.length >= 2 ? stack[stack.length - 2] : undefined;
+
   return (
     <div className={`absolute inset-0 flex bg-canvas plat-${platform}`}>
       <div ref={mainRef} className="relative flex-1 min-w-0 overflow-hidden win-main flex flex-col">
         {showDemoBanner && <DemoSourceBanner />}
         <div className="relative flex-1 min-h-0 overflow-hidden" style={showDemoBanner ? ({ "--sat": "0px" } as CSSProperties) : undefined}>
-          <MainTabs wide={wide} pageActive={pageActive} covered={stack.length > 0} bottomInset={bottomInset} swipe={tabSwipe} />
+          <ArrangementView
+            layout={duoLayout}
+            plan={arrangementPlan}
+            primary={<>
+              <MainTabs wide={panes.primary === "regular"} pageActive={pageActive} covered={stack.length > 0 && !splitActive} bottomInset={bottomInset} swipe={tabSwipe} />
+              {/* HIG「列表 + 详情」：分栏时主栏放栈里的上一级列表，而不是让中间页被隐藏。 */}
+              {primaryPage && (
+                <LayerBox key={primaryPage.key} hidden={false} inert={false} ariaHidden={loginOpen}
+                  className="absolute inset-0 bg-bg isolate" style={{ zIndex: 40 }}
+                  swipeBack={{ enabled: !loginOpen && !fs, onBack: pop }}>
+                  <StackPage page={primaryPage} onBack={pop} wide={panes.primary === "regular"} top={false} bottomInset={stackInset} loginOpen={loginOpen} />
+                </LayerBox>
+              )}
+            </>}
+            secondary={stack.length > 0 ? (
+              <>
+                {stack.map((p, i) => {
+                  const top = i === stack.length - 1;
+                  /* 上一级已作为主栏渲染，这里只保留顶层详情。 */
+                  if (primaryPage && p.key === primaryPage.key) return null;
+                  return (
+                    <LayerBox key={p.key} hidden={!top} inert={!top} ariaHidden={!top || loginOpen}
+                      className="absolute inset-0 bg-bg isolate"
+                      enterClass={platform === "android" && p.kind === "feed" ? undefined : "a-page-in"}
+                      style={{ zIndex: 30 + i }}
+                      swipeBack={p.kind === "feed" ? undefined : { enabled: top && !loginOpen && !fs, onBack: pop }}>
+                      <StackPage page={p} onBack={pop} wide={panes.secondary === "regular"} top={top} bottomInset={stackInset} loginOpen={loginOpen} />
+                    </LayerBox>
+                  );
+                })}
+              </>
+            ) : undefined}
+          />
 
-          {stack.map((p, i) => {
-            const top = i === stack.length - 1;
-            return (
-              <LayerBox key={p.key} hidden={!top} inert={!top} ariaHidden={!top || loginOpen}
-                className="absolute inset-0 bg-bg isolate"
-                enterClass={platform === "android" && p.kind === "feed" ? undefined : "a-page-in"}
-                style={{ zIndex: 30 + i }}
-                swipeBack={p.kind === "feed" ? undefined : { enabled: top && !loginOpen && !fs, onBack: pop }}>
-                <StackPage page={p} onBack={pop} wide={wide} top={top} bottomInset={stackInset} loginOpen={loginOpen} />
-              </LayerBox>
-            );
-          })}
-
-          {!fs && !clean && !locked && stack.length === 0 && <TabBar swipe={tabSwipe} />}
+          {/* HIG：分栏时列表仍在屏上，导航要一直可达；整屏覆盖的栈页沿用改造前的隐藏约定。 */}
+          {!fs && !clean && !locked && (stack.length === 0 || (splitActive && railMode)) && (railMode
+            ? <DuoRail
+                items={railItems}
+                current={tab}
+                edge={duoLayout.controlsEdge ?? "trailing"}
+                onSelect={(key) => {
+                  if (key === "home" && tab === "home") { window.dispatchEvent(new Event("hg:home-refresh")); return; }
+                  if (key === "search" && tab === "search") { window.dispatchEvent(new Event("hg:search-reset")); return; }
+                  if (key === "profile" && tab === "profile") { window.dispatchEvent(new Event("hg:profile-reset")); return; }
+                  /* 换标签时 store 会清空页面栈，分栏里的详情随之关闭。 */
+                  if (key === tab) return;
+                  tabSwipe.clearSuppress();
+                  setTab(key as Tab);
+                }}
+              />
+            : <TabBar swipe={tabSwipe} />)}
         </div>
       </div>
     </div>
@@ -773,13 +816,15 @@ function AppBody() {
 
 /* ============ 桌面窗口壳（Windows / macOS / Linux）============ */
 function DesktopShell() {
-  const [collapsed, setCollapsed] = useState(() => window.innerWidth < 1100);
+  /* 侧栏收起阈值与布局层同源，避免又出现一套魔法数字。 */
+  const collapseMax = DUO_METRICS.railCollapseWidth - 1;
+  const [collapsed, setCollapsed] = useState(() => window.innerWidth < DUO_METRICS.railCollapseWidth);
   useEffect(() => {
-    const query = matchMedia("(max-width: 1099px)");
+    const query = matchMedia(`(max-width: ${collapseMax}px)`);
     const update = () => setCollapsed(query.matches);
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
-  }, []);
+  }, [collapseMax]);
   const { theater, platform } = useStore();
   return (
     <div className={`absolute inset-0 flex flex-col bg-canvas win-root plat-${platform}`}>
@@ -797,16 +842,14 @@ function ShellInner({ collapsed, theater }: { collapsed: boolean; theater: boole
   const { stack, pop, loginOpen, setLoginOpen, tab, setTab, platform, fs, setFs, setTheater, clean, locked, activeSource } = useStore();
   const availableTabs = useAvailableTabs();
   const mainRef = useRef<HTMLDivElement>(null);
-  const [wide, setWide] = useState(true);
-
-  useLayoutEffect(() => {
-    const el = mainRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setWide(el.clientWidth > 640));
-    ro.observe(el);
-    setWide(el.clientWidth > 640);
-    return () => ro.disconnect();
-  }, []);
+  /* 桌面壳的侧栏是并列布局元素，不覆盖内容（rail: false），因此不需要内容内缩；
+     尺寸类与页面栅格仍走同一套 Duo 布局层。 */
+  const duoLayout = useDuoLayout(mainRef, { rail: false });
+  const { plan: arrangementPlan, splitActive } = resolveStackArrangement(duoLayout, stack);
+  /* 桌面壳未测量到宽度前按常规处理，避免首帧闪成紧凑布局。 */
+  const panes = paneSizeClasses(duoLayout, arrangementPlan, "regular");
+  /* 分栏且栈里至少两级时，把上一级列表放进主栏。 */
+  const primaryPage = splitActive && stack.length >= 2 ? stack[stack.length - 2] : undefined;
 
   useEffect(() => {
     const fn = (e: KeyboardEvent) => {
@@ -844,17 +887,35 @@ function ShellInner({ collapsed, theater }: { collapsed: boolean; theater: boole
       <div ref={mainRef} className={`relative flex-1 min-w-0 overflow-hidden win-main flex flex-col ${theater ? "is-theater-main" : ""}`}>
         {showDemoBanner && <DemoSourceBanner />}
         <div className="relative flex-1 min-h-0 overflow-hidden">
-          <MainTabs wide={wide} pageActive={pageActive} covered={stack.length > 0} bottomInset={14} />
-          {stack.map((p, i) => {
-            const top = i === stack.length - 1;
-            return (
-              <LayerBox key={p.key} hidden={!top} inert={!top} ariaHidden={!top || loginOpen}
-                className="absolute inset-0 bg-bg isolate" enterClass="win-page-in"
-                style={{ zIndex: 30 + i }}>
-                <StackPage page={p} onBack={pop} wide={wide} top={top} bottomInset={14} loginOpen={loginOpen} />
-              </LayerBox>
-            );
-          })}
+          <ArrangementView
+            layout={duoLayout}
+            plan={arrangementPlan}
+            primary={<>
+              <MainTabs wide={panes.primary === "regular"} pageActive={pageActive} covered={stack.length > 0 && !splitActive} bottomInset={14} />
+              {/* 与移动壳一致：分栏时主栏放栈里的上一级列表。 */}
+              {primaryPage && (
+                <LayerBox key={primaryPage.key} hidden={false} inert={false} ariaHidden={loginOpen}
+                  className="absolute inset-0 bg-bg isolate" style={{ zIndex: 40 }}>
+                  <StackPage page={primaryPage} onBack={pop} wide={panes.primary === "regular"} top={false} bottomInset={14} loginOpen={loginOpen} />
+                </LayerBox>
+              )}
+            </>}
+            secondary={stack.length > 0 ? (
+              <>
+                {stack.map((p, i) => {
+                  const top = i === stack.length - 1;
+                  if (primaryPage && p.key === primaryPage.key) return null;
+                  return (
+                    <LayerBox key={p.key} hidden={!top} inert={!top} ariaHidden={!top || loginOpen}
+                      className="absolute inset-0 bg-bg isolate" enterClass="win-page-in"
+                      style={{ zIndex: 30 + i }}>
+                      <StackPage page={p} onBack={pop} wide={panes.secondary === "regular"} top={top} bottomInset={14} loginOpen={loginOpen} />
+                    </LayerBox>
+                  );
+                })}
+              </>
+            ) : undefined}
+          />
         </div>
       </div>
     </div>

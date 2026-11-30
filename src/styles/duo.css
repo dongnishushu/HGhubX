@@ -1,0 +1,282 @@
+/* ===================================================================
+   iPhone Duo 布局层
+   依据 Apple HIG「Designing for iPhone Duo」。这里只放「布局与控件位置」
+   相关的规则，颜色沿用 ios.css 的 --ios-* 与 --p-* 令牌。
+
+   位置一律用物理方向（right/left）：HIG 要求纵向控件在 RTL 下仍停在
+   同一侧，因此不跟随书写方向翻转。
+   =================================================================== */
+
+:root {
+  --duo-rail: 88px;
+  --duo-fold: 0px;
+  --duo-content-inset: 0px;
+}
+
+/* ---------- 内容让出纵向控件 ---------- */
+
+[data-duo-axis="vertical"] .duo-arrangement {
+  margin-right: var(--duo-content-inset);
+}
+
+[data-duo-axis="vertical"][data-duo-controls-edge="leading"] .duo-arrangement {
+  margin-right: 0;
+  margin-left: var(--duo-content-inset);
+}
+
+/* 折叠姿态：内容不跨过中央保留区域。并排时由两栏之间的 gap 让位，
+   单栏与叠放时由面板内边距让位，避免重复缩进。 */
+[data-duo-axis="vertical"][data-duo-folded="true"] .duo-arrangement:not([data-duo-arrangement^="split"]) .duo-arrangement-pane {
+  padding-left: var(--duo-fold);
+  padding-right: var(--duo-fold);
+}
+
+/* ---------- 折叠姿态下的弹层避让 ---------- */
+
+/* HIG：alert、context menu、sheet 会自动让开折痕。传送门里的面板不在宿主子树内，
+   所以这里读 <html> 上的姿态输出。guide 引导层是全屏教练层，不参与避让。 */
+[data-duo-out-folded="true"] .ios-overlay:not(.ios-overlay-guide) {
+  padding-inline-start: calc(var(--overlay-gap) + 50%);
+}
+
+[data-duo-out-folded="true"][data-duo-out-edge="leading"] .ios-overlay:not(.ios-overlay-guide) {
+  padding-inline-start: var(--overlay-gap);
+  padding-inline-end: calc(var(--overlay-gap) + 50%);
+}
+
+[data-duo-out-folded="true"] .ios-overlay-sheet .ios-dialog {
+  max-width: calc(50vw - var(--overlay-gap) * 2);
+}
+
+/* ---------- 编排视图 ---------- */
+
+.duo-arrangement {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.duo-arrangement-pane {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 叠放：secondary 覆盖 primary，等价于原来全屏压入的页面栈。 */
+.duo-arrangement[data-duo-arrangement="stack"] > .duo-arrangement-pane[data-pane="secondary"] {
+  position: absolute;
+  inset: 0;
+}
+
+/* 并排：宽于高横向分，高于宽纵向分；两栏之间留出折叠保留区域。 */
+.duo-arrangement[data-duo-arrangement="split-horizontal"] {
+  grid-template-columns: calc((100% - var(--duo-arrangement-gap, 0px)) * var(--duo-primary-share, .5)) 1fr;
+  column-gap: var(--duo-arrangement-gap, 0px);
+}
+
+.duo-arrangement[data-duo-arrangement="split-horizontal"] > .duo-arrangement-pane[data-pane="secondary"] {
+  border-left: 1px solid var(--ios-edge);
+}
+
+.duo-arrangement[data-duo-arrangement="split-vertical"] {
+  grid-template-rows: calc((100% - var(--duo-arrangement-gap, 0px)) * var(--duo-primary-share, .5)) 1fr;
+  row-gap: var(--duo-arrangement-gap, 0px);
+}
+
+.duo-arrangement[data-duo-arrangement="split-vertical"] > .duo-arrangement-pane[data-pane="secondary"] {
+  border-top: 1px solid var(--ios-edge);
+}
+
+/* ---------- 构件按容器尺寸类适配 ---------- */
+
+/* 分段控件：容器不够宽时收紧内边距与字号，保留可点面积。 */
+.ios-segmented[data-compact] {
+  padding: 3px;
+}
+
+.ios-segmented[data-compact] .ios-segmented-items {
+  gap: 3px;
+}
+
+.ios-segmented[data-compact] .ios-segmented-items > .ios-button {
+  padding: 6px 6px;
+  font-size: 12.5px;
+  min-height: 38px;
+  line-height: 1.25;
+}
+
+/* 提示条：纵向控件占用侧边时，提示不要压到控件栏下面。 */
+[data-duo-out-axis="vertical"] .ios-toast-host {
+  right: var(--duo-rail, 0px);
+}
+
+[data-duo-out-axis="vertical"][data-duo-out-edge="leading"] .ios-toast-host {
+  right: 0;
+  left: var(--duo-rail, 0px);
+}
+
+/* overlay 编排：secondary 铺满，primary 浮在下方（HIG 的 overlay arrangement）。 */
+.duo-arrangement[data-duo-arrangement="overlay"] > .duo-arrangement-pane[data-pane="secondary"] {
+  position: absolute;
+  inset: 0;
+}
+
+.duo-arrangement[data-duo-arrangement="overlay"] > .duo-arrangement-pane[data-pane="primary"] {
+  position: absolute;
+  z-index: 2;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  height: calc((100% - 24px) * var(--duo-primary-share, .38));
+  overflow: hidden;
+  border-radius: var(--r-lg, 20px);
+  background: var(--p-s1);
+  border: 1px solid var(--ios-edge);
+  box-shadow: var(--ios-shadow);
+}
+
+/* ---------- 内屏摄像头保留区域 ---------- */
+
+/* HIG：内屏摄像头只在启用时出现，出现时界面要让开这块区域。 */
+[data-duo-out-camera="true"] .duo-arrangement-pane {
+  padding-top: var(--duo-camera, 0px);
+}
+
+[data-duo-out-camera="true"] .duo-rail {
+  padding-top: calc(var(--sat, 0px) + var(--duo-camera, 0px) + 10px);
+}
+
+/* ---------- 纵向控件栏 ---------- */
+
+.duo-rail {
+  position: absolute;
+  z-index: 50;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: var(--duo-rail);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: calc(var(--sat, 0px) + 10px) 8px calc(var(--sab, 0px) + 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--ios-glass);
+  border-left: 1px solid var(--ios-edge);
+  box-shadow: var(--ios-shadow);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+}
+
+.duo-rail[data-edge="leading"] {
+  right: auto;
+  left: 0;
+  border-left: 0;
+  border-right: 1px solid var(--ios-edge);
+}
+
+/* 顶部状态栏与灵动岛：控件从这里往下排，不压住系统区域。 */
+.duo-rail-status {
+  height: 44px;
+  flex: 0 0 auto;
+}
+
+.duo-rail-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.duo-rail-spacer {
+  flex: 1 1 auto;
+  min-height: 8px;
+}
+
+/* HIG：每个非纯文字控件同时给符号与标题，可点目标不小于 44pt。 */
+.duo-rail-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 56px;
+  min-width: 44px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: var(--r-ctl, 14px);
+  background: transparent;
+  color: var(--p-mut);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.1;
+  cursor: pointer;
+}
+
+.duo-rail-item[aria-current="page"],
+.duo-rail-item[aria-selected="true"] {
+  color: var(--p-primary);
+  background: var(--p-s2);
+}
+
+.duo-rail-label {
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 溢出菜单：贴在控件栏内侧，列出放不下的条目。 */
+.duo-rail-menu {
+  position: absolute;
+  z-index: 2;
+  top: auto;
+  bottom: calc(var(--sab, 0px) + 12px);
+  right: calc(100% + 8px);
+  min-width: 148px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border-radius: var(--r-lg, 20px);
+  background: var(--ios-glass-solid);
+  border: 1px solid var(--ios-edge);
+  box-shadow: var(--ios-shadow);
+}
+
+.duo-rail-menu[data-edge="leading"] {
+  right: auto;
+  left: calc(100% + 8px);
+}
+
+.duo-rail-menu .duo-rail-item {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.duo-rail-overflow[aria-expanded="true"] {
+  background: var(--p-s2);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .duo-rail {
+    background: var(--ios-glass-solid);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .duo-rail-item {
+    transition: none;
+  }
+}

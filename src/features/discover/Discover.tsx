@@ -10,6 +10,7 @@ import { Masonry, MediaCard } from "../../shared/ui/cards";
 import { FilteredContent } from "../../shared/ui/FilteredContent";
 import { InplaceSearch } from "../search/InplaceSearch";
 import { Empty, Img } from "../../shared/ui/ui";
+import { useMeasuredColumns } from "../../shared/ui/duo/container";
 import { IBack, IFireF, ILayers, IPin, IPinF, IRefresh, ISearch, ITag } from "../../shared/ui/icons";
 import { tr } from "../../shared/i18n";
 import { VideoSortMenu } from "../../shared/ui/VideoSortMenu";
@@ -120,6 +121,8 @@ export function TopicsPage({ onBack, wide }: { onBack: () => void; wide: boolean
   const [searching, setSearching] = useState(false);
   const { data, loading, err, load } = useDiscoveryData("topics", api.topics);
   const items = data?.items ?? [];
+  /* 列数按网格自身宽度算：断点依赖窗口宽度，分栏后会给错列数。 */
+  const grid = useMeasuredColumns(200, 6, 14);
 
   return (
     <div className="ios-page absolute inset-0 bg-bg flex flex-col">
@@ -143,7 +146,10 @@ export function TopicsPage({ onBack, wide }: { onBack: () => void; wide: boolean
         ) : err && !items.length ? (
           <Empty icon={<TopicIcon size={26} />} title={tr("专题加载失败")} sub={err} action={tr("重试")} onAction={load} />
         ) : items.length ? (
-          <div className={`grid gap-3.5 ${wide ? "grid-cols-3 xl:grid-cols-4" : "grid-cols-2"}`}>
+          // HIG：内容网格优先偶数栅格，折叠后能均分到两侧；列数按容器宽度算。
+          <div ref={grid.ref} className="grid gap-3.5 grid-cols-2"
+            data-duo-columns={grid.columns || undefined}
+            style={grid.columns ? { gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))` } : undefined}>
             {items.map((t) => (
               <Button key={t.id} onClick={() => push({ kind: "topic", slug: t.slug, name: t.title })}
                 title={t.title} className="ios-topic-card min-w-0 text-left pressable a-rise">

@@ -17,6 +17,7 @@
 | 平台壳 | [platform-shells.md](platform-shells.md) | iOS、macOS、Linux、Windows、Android 的 `cfg` 与本地传输 |
 | 存储与偏好 | [storage-and-preferences.md](storage-and-preferences.md) | `hghubx_*`、旧键迁移、账号/会话作用域、清缓存 |
 | 构建与发布 | [build-release.md](build-release.md) | pnpm/Tauri 构建、CI、版本同步、iOS/Android 产物 |
+| 界面布局 | [duo-layout.md](duo-layout.md) | 尺寸类与姿态推导、纵向控件栏、折叠保留区域、分屏外缘 |
 
 ## 更新规则
 

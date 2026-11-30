@@ -1,4 +1,4 @@
-import { MediaCard } from "../../shared/ui/cards";
+import { MediaCard, MediaGrid } from "../../shared/ui/cards";
 import { Button, Surface } from "../../shared/ui/ios/controls";
 import { Loader } from "../../shared/ui/ios/effects";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -112,11 +112,11 @@ export function PostsPage({ onBack, wide }: { onBack: () => void; wide: boolean 
           <Empty icon={<IFireF size={26} />} title={tr("暂无帖子分类")} />
         ) : items.length ? (
           <FilteredContent items={items} scopeKey="posts">{visible => (
-          <div className={`ios-media-grid ${wide ? "is-wide" : ""}`}>
+          <MediaGrid wide={wide}>
             {visible.map((p) => (
               <MediaCard key={p.id} title={p.title} cover={p.cover} subtitle={tr("{0} 次浏览", fmt(p.hot))} onOpen={() => push({ kind: "post", id: p.id })} />
             ))}
-          </div>
+          </MediaGrid>
           )}</FilteredContent>
         ) : loading ? (
           <div className="flex justify-center py-12"><Loader className="w-8 h-8 spinner" /></div>

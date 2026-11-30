@@ -9,7 +9,7 @@ import {
 } from "../../shared/model/favoriteProgress";
 import { useStore } from "../../shared/model/store";
 import { Avatar, Empty, Modal } from "../../shared/ui/ui";
-import { MediaCard } from "../../shared/ui/cards";
+import { MediaCard, MediaGrid } from "../../shared/ui/cards";
 import { useContentPreferences } from "../../shared/model/contentPreferences";
 import { CollectionLink, CollectionLinks } from "../../shared/ui/CollectionLink";
 import { ICheck, IChevR, IClock, IHeart, ILogout, IRefresh, IScan, ISettingsF, IStar, IUser, IFilter } from "../../shared/ui/icons";
@@ -896,7 +896,7 @@ function ProfileContent({ wide, active }: { wide: boolean; active: boolean }) {
           ) : loading && !cardsCount ? (
             <div className="flex justify-center py-8"><Loader className="w-7 h-7 spinner" /></div>
           ) : showingPosts && postCards.length ? (
-            <div className={`ios-media-grid ${wide ? "is-wide" : ""}`}>
+            <MediaGrid wide={wide}>
               {postCards.map((p) => {
                 const reason = blockReason(p.tags);
                 return <MediaCard key={p.id} blockedReason={reason} title={p.title} cover={p.cover}
@@ -908,9 +908,9 @@ function ProfileContent({ wide, active }: { wide: boolean; active: boolean }) {
                     else push({ kind: "post", id: p.id });
                   }} />;
               })}
-            </div>
+            </MediaGrid>
           ) : !showingPosts && videoCards.length ? (
-            <div className={`ios-media-grid ${wide ? "is-wide" : ""}`}>
+            <MediaGrid wide={wide}>
               {videoCards.map((c) => {
                 const progress = progressOf(c.id);
                 const reason = blockReason(c.tags);
@@ -948,7 +948,7 @@ function ProfileContent({ wide, active }: { wide: boolean; active: boolean }) {
                     });
                   }} />;
               })}
-            </div>
+            </MediaGrid>
           ) : filterFailedIds.length ? (
             <Empty icon={<IStar size={24} />} title={tr("收藏加载失败")}
               sub={tr("部分收藏未能加载，筛选结果可能不完整。")} action={tr("重试")} onAction={() => setReload(n => n + 1)} />
@@ -1062,7 +1062,7 @@ function FavoriteSyncState({ wide }: { wide: boolean }) {
       <span aria-hidden="true" className="ios-loader spinner w-5 h-5" />
       <span>{tr("正在同步收藏…")}</span>
     </div>
-    <div aria-hidden="true" className={`ios-media-grid ${wide ? "is-wide" : ""}`}>
+    <MediaGrid wide={wide} ariaHidden>
       {[0, 1, 2, 3].map(index => (
         <div key={index} className="min-w-0">
           <div className="aspect-[3/4] w-full rounded-[22px] bg-s3 animate-pulse" />
@@ -1070,6 +1070,6 @@ function FavoriteSyncState({ wide }: { wide: boolean }) {
           <div className="mt-2 h-3 w-1/2 rounded-full bg-s2 animate-pulse" />
         </div>
       ))}
-    </div>
+    </MediaGrid>
   </>;
 }

@@ -1,10 +1,11 @@
-import { useEffect, useRef, type ButtonHTMLAttributes } from "react";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { fmt } from "../api/api";
 import type { VideoCard } from "../api/types";
 import { ICheck, IHeartF, IPlayF, IStarF } from "./icons";
 import { Img } from "./ui";
 import { Button } from "./ios/controls";
 import { FilteredContent } from "./FilteredContent";
+import { duoGridColumns } from "./duo/layout";
 import { tr } from "../i18n";
 
 const NEW_BADGE_WINDOW_SECONDS = 72 * 3600;
@@ -138,12 +139,42 @@ export function WaterfallCard({ v, onOpen, priority = false }: { v: VideoCard; o
     progressLabel={tr("{0} 次播放", fmt(v.hot))} />;
 }
 
+/**
+ * 按自身宽度决定列数的媒体网格（HIG：偶数栅格 + 按可用空间调整）。
+ *
+ * 页面不再自己写 `.ios-media-grid`：列数一律由 `duoGridColumns` 测量后写入，
+ * 这样分栏后的窄栏也能拿到合适的列数，而不是固定 2 列或 CSS auto-fill 的奇数列。
+ */
+export function MediaGrid({ wide = false, className = "", children, ariaHidden }: {
+  wide?: boolean; className?: string; children: ReactNode; ariaHidden?: boolean;
+}) {
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const [columns, setColumns] = useState(0);
+  useEffect(() => {
+    const el = gridRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const gap = wide ? 18 : 14;
+    const minColumn = wide ? 164 : 148;
+    const sync = () => setColumns(duoGridColumns(el.clientWidth, minColumn, 8, gap));
+    const observer = new ResizeObserver(sync);
+    observer.observe(el);
+    sync();
+    return () => observer.disconnect();
+  }, [wide]);
+  return <div ref={gridRef} className={`ios-media-grid ${wide ? "is-wide" : ""} ${className}`.trim()}
+    data-ui="media-grid" data-duo-columns={columns || undefined}
+    aria-hidden={ariaHidden || undefined}
+    style={columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}>
+    {children}
+  </div>;
+}
+
 export function Masonry({ videos, onOpen, wide = false, scopeKey }: {
   videos: VideoCard[]; onOpen: (v: VideoCard, visible: VideoCard[]) => void; wide?: boolean; gap?: string; scopeKey?: string | number;
 }) {
-  return <FilteredContent items={videos} scopeKey={scopeKey}>{visible => <div className={`ios-media-grid ${wide ? "is-wide" : ""}`} data-ui="media-grid">
+  return <FilteredContent items={videos} scopeKey={scopeKey}>{visible => <MediaGrid wide={wide}>
     {visible.map((v, index) => <WaterfallCard key={v.id} v={v} priority={index < 2} onOpen={() => onOpen(v, visible)} />)}
-  </div>}</FilteredContent>;
+  </MediaGrid>}</FilteredContent>;
 }
 
 export function RowCard({ v, onOpen }: { v: VideoCard; onOpen: () => void }) {

@@ -1,4 +1,4 @@
-import { Children, forwardRef, type ButtonHTMLAttributes, type CSSProperties, type FormHTMLAttributes, type HTMLAttributes, type ImgHTMLAttributes, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { Children, forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type FormHTMLAttributes, type HTMLAttributes, type ImgHTMLAttributes, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { cn } from "../../lib/cn";
 import { tr } from "../../i18n";
 
@@ -31,15 +31,31 @@ export const Surface = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>
   </div>;
 });
 type SegmentedStyle = CSSProperties & { "--segment-count": number; "--segment-index": number };
+/** 每个分段至少需要的宽度：低于这个值就收紧内边距与字号，避免文字被压扁。 */
+const SEGMENT_MIN_WIDTH = 88;
 export function SegmentedControl({ children, className, style, activeIndex, ...props }: HTMLAttributes<HTMLDivElement> & { activeIndex: number }) {
   const segments = Children.toArray(children);
   const count = Math.max(segments.length, 1);
   const index = Math.max(0, Math.min(activeIndex, count - 1));
   const empty = activeIndex < 0;
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(0);
+  /* 分段控件按自己的容器宽度决策，不读窗口宽度：分栏后可能只剩窗口的三分之一。 */
+  useEffect(() => {
+    const el = hostRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const sync = () => setWidth(el.clientWidth);
+    const observer = new ResizeObserver(sync);
+    observer.observe(el);
+    sync();
+    return () => observer.disconnect();
+  }, []);
+  const compact = width > 0 && width < count * SEGMENT_MIN_WIDTH;
   /* The selected index lives here so segment count and indicator travel cannot drift apart. */
   /* Keep rendered segment children untouched for focus and accessibility order. */
   const segmentStyle = { ...style, "--segment-count": count, "--segment-index": index } as SegmentedStyle;
-  return <div {...props} style={segmentStyle} data-empty={empty || undefined} className={cn("ios-segmented", className)} role={props.role ?? "group"} aria-label={props["aria-label"] ?? tr("切换内容")}>
+  return <div {...props} ref={hostRef} style={segmentStyle} data-empty={empty || undefined} data-compact={compact || undefined}
+    className={cn("ios-segmented", className)} role={props.role ?? "group"} aria-label={props["aria-label"] ?? tr("切换内容")}>
     <span className="ios-segmented-indicator" aria-hidden="true" />
     <span className="ios-segmented-items">{segments}</span>
   </div>;
